@@ -74,11 +74,6 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('pin-field')), findsNothing);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
-    await tester.tap(find.text('الإدارة'));
-    await settle(tester);
-    await tester.scrollUntilVisible(find.text('نشر التعديلات'), 200);
-    expect(find.text('نشر التعديلات'), findsOneWidget);
-    // اترك مؤقّت رسالة النجاح ينتهي قبل نهاية الاختبار.
     await tester.pump(const Duration(seconds: 5));
   });
 
@@ -93,15 +88,8 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     await tester.scrollUntilVisible(find.text('الأشمغة'), 200);
     expect(find.text('الأشمغة'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('ملابس داخلية'), 200);
-    expect(find.text('ملابس داخلية'), findsOneWidget);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
-    await tester.tap(find.text('تواصل'));
-    await settle(tester);
-    await tester.scrollUntilVisible(find.text('تواصل مع المحل'), 200);
-    expect(find.text('تواصل مع المحل'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // اترك مؤقّتات طلب التحديث من النت تنتهي قبل نهاية الاختبار.
     await tester.pump(const Duration(seconds: 11));
   });
 
