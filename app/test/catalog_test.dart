@@ -69,6 +69,7 @@ void main() {
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.tap(find.text('الإدارة'));
     await settle(tester);
+    await tester.scrollUntilVisible(find.text('نشر التعديلات'), 200);
     expect(find.text('نشر التعديلات'), findsOneWidget);
   });
 
@@ -87,6 +88,7 @@ void main() {
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.tap(find.text('تواصل'));
     await settle(tester);
+    await tester.scrollUntilVisible(find.text('تواصل مع المحل'), 200);
     expect(find.text('تواصل مع المحل'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
