@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+void phoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
 Future<void> settle(WidgetTester tester) async {
   // تحميل الأصول المدمجة يحتاج وقتاً حقيقياً خارج ساعة الاختبار الوهمية.
   await tester.runAsync(
@@ -43,6 +49,7 @@ void main() {
   testWidgets('admin lock screen shows pin fields and sets pin first time',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    phoneViewport(tester);
     await tester.pumpWidget(const AlamApp(mode: AppMode.admin));
     await settle(tester);
 
@@ -78,6 +85,7 @@ void main() {
   testWidgets('customer app shows bundled categories immediately',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    phoneViewport(tester);
     await tester.pumpWidget(const AlamApp(mode: AppMode.customer));
     await settle(tester);
 
