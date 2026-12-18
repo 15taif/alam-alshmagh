@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:alam_alshmagh/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('catalog survives a JSON round trip', () {
@@ -27,6 +29,35 @@ void main() {
     expect(again.categories.single.products.last.hidden, isTrue);
     expect(again.categories.single.products.last.images.length, 2);
     expect(again.categories.single.products.last.colors.single.name, 'ذهبي');
+  });
+
+  testWidgets('admin lock screen shows pin fields and sets pin first time',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const AlamApp(mode: AppMode.admin));
+    await tester.pumpAndSettle();
+
+    // حقول إدخال الرمز ظاهرة في شاشة القفل نفسها دون ضغط أي زر.
+    expect(find.byKey(const Key('pin-field')), findsOneWidget);
+    expect(find.byKey(const Key('pin-confirm-field')), findsOneWidget);
+    expect(find.text('تعيين الرمز والدخول'), findsOneWidget);
+
+    // رمز قصير: رسالة خطأ عربية واضحة ويبقى مقفلاً.
+    await tester.enterText(find.byKey(const Key('pin-field')), '12');
+    await tester.enterText(find.byKey(const Key('pin-confirm-field')), '12');
+    await tester.tap(find.text('تعيين الرمز والدخول'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('الرمز قصير'), findsOneWidget);
+    expect(find.byKey(const Key('pin-field')), findsOneWidget);
+
+    // رمز صالح متطابق: يُعيَّن ويدخل الإدارة.
+    await tester.enterText(find.byKey(const Key('pin-field')), 'Aa123456');
+    await tester.enterText(
+        find.byKey(const Key('pin-confirm-field')), 'Aa123456');
+    await tester.tap(find.text('تعيين الرمز والدخول'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pin-field')), findsNothing);
+    expect(find.text('نشر التعديلات'), findsOneWidget);
   });
 
   test('pin hashing is stable and not the pin itself', () {

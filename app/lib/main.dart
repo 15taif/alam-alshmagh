@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -399,6 +400,12 @@ class AlamApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
+      // بدون هذه المفوّضات تنهار الحوارات وحقول الإدخال مع اللغة العربية.
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
@@ -501,6 +508,17 @@ class _HomePageState extends State<HomePage> {
   bool get admin => widget.mode == AppMode.admin && unlocked;
   bool busy = false;
   String query = '';
+  // إدخال الرمز ظاهر في شاشة القفل نفسها، لا حوار قد لا يظهر.
+  final _pinCtrl = TextEditingController();
+  final _pinConfirmCtrl = TextEditingController();
+  String? _pinError;
+
+  @override
+  void dispose() {
+    _pinCtrl.dispose();
+    _pinConfirmCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -539,25 +557,46 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _toggleAdmin() async {
     if (admin) {
-      setState(() => unlocked = false);
+      setState(() {
+        unlocked = false;
+        _pinCtrl.clear();
+        _pinConfirmCtrl.clear();
+        _pinError = null;
+      });
       _snack('قُفل تطبيق الإدارة.');
+    }
+  }
+
+  /// تعيين الرمز أول مرة أو الدخول به، من حقول شاشة القفل الظاهرة.
+  Future<void> _submitPin() async {
+    final firstTime = store.pinHash == null;
+    final pin = _pinCtrl.text.trim();
+    if (pin.length < 4) {
+      setState(() => _pinError = 'الرمز قصير، اجعله 4 أحرف أو أرقام أو أكثر.');
       return;
     }
-    final firstTime = store.pinHash == null;
-    final pin = await showDialog<String>(
-      context: context,
-      builder: (_) => PinDialog(firstTime: firstTime),
-    );
-    if (pin == null || pin.isEmpty) return;
+    if (firstTime && pin != _pinConfirmCtrl.text.trim()) {
+      setState(() => _pinError = 'الرمزان غير متطابقين، أعد كتابتهما.');
+      return;
+    }
     if (firstTime) {
       await store.setPin(pin);
-      setState(() => unlocked = true);
+      if (!mounted) return;
+      setState(() {
+        unlocked = true;
+        _pinError = null;
+      });
       _snack('تم تعيين رمز الإدارة. احفظه، ستحتاجه كل مرة.');
     } else if (hashPin(pin) == store.pinHash) {
-      setState(() => unlocked = true);
+      setState(() {
+        unlocked = true;
+        _pinError = null;
+      });
     } else {
-      _snack('الرمز غير صحيح.');
+      setState(() => _pinError = 'الرمز غير صحيح، حاول مرة أخرى.');
     }
+    _pinCtrl.clear();
+    _pinConfirmCtrl.clear();
   }
 
   Future<void> _publish() async {
@@ -632,8 +671,40 @@ class _HomePageState extends State<HomePage> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: kMuted, fontSize: 16)),
                 const SizedBox(height: 24),
+                TextField(
+                  key: const Key('pin-field'),
+                  controller: _pinCtrl,
+                  obscureText: true,
+                  keyboardType: TextInputType.visiblePassword,
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(
+                      hintText: 'اكتب الرمز هنا'),
+                  onSubmitted: (_) => _submitPin(),
+                ),
+                if (store.pinHash == null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('pin-confirm-field'),
+                    controller: _pinConfirmCtrl,
+                    obscureText: true,
+                    keyboardType: TextInputType.visiblePassword,
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(
+                        hintText: 'أعد كتابة الرمز للتأكيد'),
+                    onSubmitted: (_) => _submitPin(),
+                  ),
+                ],
+                if (_pinError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(_pinError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.red, fontSize: 16)),
+                  ),
+                const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: _toggleAdmin,
+                  onPressed: _submitPin,
                   child: Text(store.pinHash == null ? 'تعيين الرمز والدخول' : 'دخول'),
                 ),
               ],
@@ -1208,13 +1279,13 @@ class _PinDialogState extends State<PinDialog> {
       title: Text(widget.firstTime ? 'عيّن رمز الإدارة' : 'رمز الإدارة'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(widget.firstTime
-            ? 'اختر رمزاً من 4 أرقام أو أكثر. به تدخل تطبيق الإدارة كل مرة.'
+            ? 'اختر رمزاً من 4 أحرف أو أرقام أو أكثر. به تدخل تطبيق الإدارة كل مرة.'
             : 'أدخل رمزك للدخول إلى تطبيق الإدارة.'),
         const SizedBox(height: 16),
         TextField(
           controller: _ctrl,
           obscureText: true,
-          keyboardType: TextInputType.number,
+          keyboardType: TextInputType.visiblePassword,
           textAlign: TextAlign.center,
           decoration: const InputDecoration(hintText: 'الرمز'),
         ),
@@ -1223,7 +1294,7 @@ class _PinDialogState extends State<PinDialog> {
           TextField(
             controller: _confirm,
             obscureText: true,
-            keyboardType: TextInputType.number,
+            keyboardType: TextInputType.visiblePassword,
             textAlign: TextAlign.center,
             decoration: const InputDecoration(hintText: 'أعد كتابة الرمز'),
           ),
@@ -1242,7 +1313,7 @@ class _PinDialogState extends State<PinDialog> {
           onPressed: () {
             final pin = _ctrl.text.trim();
             if (pin.length < 4) {
-              setState(() => error = 'الرمز قصير، اجعله 4 أرقام أو أكثر.');
+              setState(() => error = 'الرمز قصير، اجعله 4 أحرف أو أرقام أو أكثر.');
               return;
             }
             if (widget.firstTime && pin != _confirm.text.trim()) {
