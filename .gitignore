@@ -1,0 +1,15 @@
+# Flutter build output and generated platform folders
+app/build/
+app/.dart_tool/
+app/ios/
+app/android/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/pubspec.lock
+
+# Catalog copies inside the app are generated from the repo root
+# (data.json + images/ are the single source of truth).
+app/assets/data.json
+app/assets/images/
+
+.DS_Store

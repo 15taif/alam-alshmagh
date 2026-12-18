@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عالم الشماغ للمستلزمات الرجالية</title>
+<meta name="description" content="عالم الشماغ للمستلزمات الرجالية — أشمغة وثياب وأحذية وكماليات وشتويات.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top">عالم الشماغ</a>
+  <nav id="topNav" aria-label="الأقسام"></nav>
+  <a class="topbar-call" id="topbarCall" href="#" hidden>اتصل بالمحل</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="hero-eyebrow" id="storeSubtitle">للمستلزمات الرجالية</p>
+    <h1 id="storeName">عالم الشماغ</h1>
+    <p class="hero-tagline" id="storeTagline"></p>
+    <div class="hero-actions" id="heroActions"></div>
+    <label class="search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="searchInput" type="search" placeholder="ابحث عن منتج… شماغ، ثوب، ساعة" autocomplete="off">
+    </label>
+  </section>
+
+  <div class="chips" id="chips" role="navigation" aria-label="تصفح الأقسام"></div>
+
+  <section id="catalog" aria-live="polite">
+    <p class="loading">جاري تحميل المنتجات…</p>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>تواصل مع المحل</h2>
+    <p>للاستفسار عن أي منتج، تواصل معنا مباشرة.</p>
+    <div class="contact-actions" id="contactActions"></div>
+  </section>
+</main>
+
+<footer>
+  <p class="footer-order">للطلب</p>
+  <p class="footer-name" id="footerName">عالم الشماغ</p>
+  <p class="footer-sub" id="footerSub">للمستلزمات الرجالية</p>
+  <p class="footer-phone" id="footerPhone" dir="ltr"></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

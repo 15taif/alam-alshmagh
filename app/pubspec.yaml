@@ -1,0 +1,35 @@
+name: alam_alshmagh
+description: "عالم الشماغ للمستلزمات الرجالية — تطبيق زبائن للعرض وتطبيق إدارة لماركو."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Local-first storage: catalog edits, admin PIN hash, GitHub settings
+  # (token stays on the device only, never in the repository).
+  # Pinned like the previous app for Flutter 3.24.5 compatibility.
+  shared_preferences: 2.3.3
+  # Pick a product photo from the phone gallery.
+  image_picker: ^1.1.2
+  # Call / WhatsApp / social / location buttons.
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  # assets/data.json and assets/images/ are copied from the repository
+  # root (the single source of truth) by
+  # scripts/generate_platforms.sh before every CI build.
+  assets:
+    - assets/data.json
+    - assets/images/
