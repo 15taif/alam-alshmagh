@@ -5,6 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<void> settle(WidgetTester tester) async {
+  // تحميل الأصول المدمجة يحتاج وقتاً حقيقياً خارج ساعة الاختبار الوهمية.
+  await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
 void main() {
   test('catalog survives a JSON round trip', () {
     final catalog = Catalog.fromJson(jsonDecode('''
@@ -35,7 +44,7 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AlamApp(mode: AppMode.admin));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     // حقول إدخال الرمز ظاهرة في شاشة القفل نفسها دون ضغط أي زر.
     expect(find.byKey(const Key('pin-field')), findsOneWidget);
@@ -46,7 +55,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('pin-field')), '12');
     await tester.enterText(find.byKey(const Key('pin-confirm-field')), '12');
     await tester.tap(find.text('تعيين الرمز والدخول'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.textContaining('الرمز قصير'), findsOneWidget);
     expect(find.byKey(const Key('pin-field')), findsOneWidget);
 
@@ -55,11 +64,11 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('pin-confirm-field')), 'Aa123456');
     await tester.tap(find.text('تعيين الرمز والدخول'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byKey(const Key('pin-field')), findsNothing);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.tap(find.text('الإدارة'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('نشر التعديلات'), findsOneWidget);
   });
 
@@ -67,7 +76,7 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AlamApp(mode: AppMode.customer));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.text('عالم الشماغ'), findsWidgets);
     expect(find.byType(TextField), findsOneWidget);
@@ -75,7 +84,7 @@ void main() {
     expect(find.text('ملابس داخلية'), findsOneWidget);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.tap(find.text('تواصل'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('تواصل مع المحل'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
