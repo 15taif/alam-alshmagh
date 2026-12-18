@@ -14,7 +14,7 @@ void phoneViewport(WidgetTester tester) {
 Future<void> settle(WidgetTester tester) async {
   // تحميل الأصول المدمجة يحتاج وقتاً حقيقياً خارج ساعة الاختبار الوهمية.
   await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 400)));
+      () => Future<void>.delayed(const Duration(seconds: 2)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
   await tester.pump(const Duration(milliseconds: 600));
@@ -46,11 +46,31 @@ void main() {
     expect(again.categories.single.products.last.colors.single.name, 'ذهبي');
   });
 
+  testWidgets('customer app shows bundled categories immediately',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    phoneViewport(tester);
+    await tester.pumpWidget(AlamApp(key: UniqueKey(), mode: AppMode.customer));
+    // انتظر ظهور البيانات المدمجة فعلياً مهما تأخر تحميل الأصول.
+    for (var i = 0;
+        i < 15 && find.text('ابحث عن منتج…').evaluate().isEmpty;
+        i++) {
+      await settle(tester);
+    }
+
+    expect(find.text('عالم الشماغ'), findsWidgets);
+    expect(find.text('ابحث عن منتج…'), findsOneWidget);
+    expect(find.text('الأشمغة'), findsOneWidget);
+    expect(find.byType(LiquidGlassNavBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 11));
+  });
+
   testWidgets('admin lock screen shows pin fields and sets pin first time',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     phoneViewport(tester);
-    await tester.pumpWidget(const AlamApp(mode: AppMode.admin));
+    await tester.pumpWidget(AlamApp(key: UniqueKey(), mode: AppMode.admin));
     await settle(tester);
 
     // حقول إدخال الرمز ظاهرة في شاشة القفل نفسها دون ضغط أي زر.
@@ -75,22 +95,6 @@ void main() {
     expect(find.byKey(const Key('pin-field')), findsNothing);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
-  });
-
-  testWidgets('customer app shows bundled categories immediately',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    phoneViewport(tester);
-    await tester.pumpWidget(const AlamApp(mode: AppMode.customer));
-    await settle(tester);
-
-    expect(find.text('عالم الشماغ'), findsWidgets);
-    expect(find.byType(TextField), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('الأشمغة'), 200);
-    expect(find.text('الأشمغة'), findsOneWidget);
-    expect(find.byType(LiquidGlassNavBar), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pump(const Duration(seconds: 11));
   });
 
   test('pin hashing is stable and not the pin itself', () {

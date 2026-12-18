@@ -190,6 +190,7 @@ class Store {
   static const _kToken = 'gh_token';
 
   SharedPreferences? _prefs;
+  static String? _bundled; // نسخة البيانات المدمجة، تُقرأ مرة واحدة
 
   Future<void> init() async => _prefs = await SharedPreferences.getInstance();
 
@@ -202,8 +203,8 @@ class Store {
         // بيانات محلية تالفة: ارجع للنسخة المدمجة مع التطبيق.
       }
     }
-    final bundled = await rootBundle.loadString('assets/data.json');
-    return Catalog.fromJson(jsonDecode(bundled) as Map<String, dynamic>);
+    _bundled ??= await rootBundle.loadString('assets/data.json');
+    return Catalog.fromJson(jsonDecode(_bundled!) as Map<String, dynamic>);
   }
 
   Future<void> saveCatalog(Catalog c) async =>
