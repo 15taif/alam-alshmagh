@@ -71,6 +71,8 @@ void main() {
     await settle(tester);
     await tester.scrollUntilVisible(find.text('نشر التعديلات'), 200);
     expect(find.text('نشر التعديلات'), findsOneWidget);
+    // اترك مؤقّت رسالة النجاح ينتهي قبل نهاية الاختبار.
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('customer app shows bundled categories immediately',
@@ -91,6 +93,8 @@ void main() {
     await tester.scrollUntilVisible(find.text('تواصل مع المحل'), 200);
     expect(find.text('تواصل مع المحل'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // اترك مؤقّتات طلب التحديث من النت تنتهي قبل نهاية الاختبار.
+    await tester.pump(const Duration(seconds: 11));
   });
 
   test('pin hashing is stable and not the pin itself', () {
