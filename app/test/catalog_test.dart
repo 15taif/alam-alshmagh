@@ -57,6 +57,9 @@ void main() {
     await tester.tap(find.text('تعيين الرمز والدخول'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pin-field')), findsNothing);
+    expect(find.byType(LiquidGlassNavBar), findsOneWidget);
+    await tester.tap(find.text('الإدارة'));
+    await tester.pumpAndSettle();
     expect(find.text('نشر التعديلات'), findsOneWidget);
   });
 
@@ -70,6 +73,10 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('الأشمغة'), findsOneWidget);
     expect(find.text('ملابس داخلية'), findsOneWidget);
+    expect(find.byType(LiquidGlassNavBar), findsOneWidget);
+    await tester.tap(find.text('تواصل'));
+    await tester.pumpAndSettle();
+    expect(find.text('تواصل مع المحل'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -10,9 +10,11 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
+import 'package:flutter/services.dart' show HapticFeedback, rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -427,6 +429,12 @@ class AlamApp extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
           ),
         ),
+        // انتقالات صفحات سلسة: تلاشٍ وانزلاق خفيف يستقر بنعومة.
+        pageTransitionsTheme: const PageTransitionsTheme(builders: {
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        }),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: kBand,
@@ -511,6 +519,7 @@ class _HomePageState extends State<HomePage> {
   bool get admin => widget.mode == AppMode.admin && unlocked;
   bool busy = false;
   String query = '';
+  int _tab = 0; // تبويب شريط التنقل الزجاجي السائل
   // إدخال الرمز ظاهر في شاشة القفل نفسها، لا حوار قد لا يظهر.
   final _pinCtrl = TextEditingController();
   final _pinConfirmCtrl = TextEditingController();
@@ -791,20 +800,37 @@ class _HomePageState extends State<HomePage> {
             ),
         ],
       ),
-      floatingActionButton: admin
-          ? FloatingActionButton.extended(
-              onPressed: busy ? null : _publish,
-              icon: busy
-                  ? const SizedBox(
-                      width: 20, height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.publish),
-              label: const Text('نشر التعديلات'),
-            )
-          : null,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+      extendBody: true,
+      bottomNavigationBar: LiquidGlassNavBar(
+        index: _tab,
+        onSelected: (i) => setState(() => _tab = i),
+        items: [
+          (Icons.home_outlined, Icons.home, 'الرئيسية'),
+          (Icons.grid_view_outlined, Icons.grid_view, 'الأقسام'),
+          if (admin)
+            (Icons.settings_outlined, Icons.settings, 'الإدارة')
+          else
+            (Icons.call_outlined, Icons.call, 'تواصل'),
+        ],
+      ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 380),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+                    begin: const Offset(0, 0.03), end: Offset.zero)
+                .animate(animation),
+            child: child,
+          ),
+        ),
+        child: ListView(
+        key: ValueKey<int>(_tab),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 130),
         children: [
+          if (_tab == 0) ...[
           Text(c.store['name'] ?? 'عالم الشماغ',
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -817,6 +843,8 @@ class _HomePageState extends State<HomePage> {
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, color: kMuted)),
           const SizedBox(height: 20),
+          ],
+          if (_tab != 2)
           TextField(
             decoration: const InputDecoration(
               hintText: 'ابحث عن منتج…',
@@ -825,9 +853,39 @@ class _HomePageState extends State<HomePage> {
             onChanged: (v) => setState(() => query = v.trim()),
           ),
           const SizedBox(height: 16),
-          ContactButtons(store: c.store),
+          if (_tab != 1) ContactButtons(store: c.store),
           const SizedBox(height: 24),
-          if (admin) ...[
+          if (_tab == 2 && admin) ...[
+            FilledButton.icon(
+              onPressed: busy ? null : _publish,
+              icon: busy
+                  ? const SizedBox(
+                      width: 20, height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.publish),
+              label: const Text('نشر التعديلات'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _openSettings,
+              icon: const Icon(Icons.settings_outlined),
+              label: const Text('الإعدادات والمزامنة'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _toggleAdmin,
+              icon: const Icon(Icons.lock_outline),
+              label: const Text('قفل الإدارة'),
+            ),
+          ] else if (_tab == 2) ...[
+            const Text('تواصل مع المحل',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text('اتصال وواتساب وموقع المحل من الأزرار أعلاه.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kMuted, fontSize: 16)),
+          ] else if (admin) ...[
             const Text('الأقسام — اسحب لإعادة الترتيب',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
@@ -862,6 +920,7 @@ class _HomePageState extends State<HomePage> {
           else
             ...cats.map((cat) => _categoryTile(cat)),
         ],
+        ),
       ),
     );
   }
@@ -2039,6 +2098,282 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------- liquid glass nav
+
+/// شريط تنقل سفلي زجاجي سائل مثل تطبيق دعوة لغير المسلمين:
+/// كبسولة ضبابية شفافة تطفو فوق المحتوى، وعدسة زجاجية تنزلق
+/// بمرونة (spring) وتتمدد مع سرعتها، وحافة مضيئة رقيقة بلا
+/// لمعة مبالغ فيها. يدعم الضغط والسحب عبر الكبسولة.
+class LiquidGlassNavBar extends StatefulWidget {
+  const LiquidGlassNavBar({
+    super.key,
+    required this.index,
+    required this.onSelected,
+    required this.items,
+  });
+  final int index;
+  final ValueChanged<int> onSelected;
+  final List<(IconData, IconData, String)> items;
+  @override
+  State<LiquidGlassNavBar> createState() => _LiquidGlassNavBarState();
+}
+
+class _LiquidGlassNavBarState extends State<LiquidGlassNavBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _lens = AnimationController(
+    vsync: this,
+    lowerBound: -0.6,
+    upperBound: 12,
+    value: widget.index.toDouble(),
+  );
+  double? _drag;
+
+  @override
+  void didUpdateWidget(LiquidGlassNavBar old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && _drag == null) _springTo(widget.index);
+  }
+
+  void _springTo(int target) {
+    if (MediaQuery.of(context).disableAnimations) {
+      _lens.value = target.toDouble();
+      return;
+    }
+    _lens.animateWith(SpringSimulation(
+      const SpringDescription(mass: 1, stiffness: 170, damping: 14),
+      _lens.value,
+      target.toDouble(),
+      0,
+    ));
+  }
+
+  @override
+  void dispose() {
+    _lens.dispose();
+    super.dispose();
+  }
+
+  double _fractionAt(double dx, double width, bool rtl) {
+    final raw = (dx / width).clamp(0.0, 1.0);
+    final logical = rtl ? 1 - raw : raw;
+    return logical * widget.items.length - 0.5;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final reduced = MediaQuery.of(context).disableAnimations;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withAlpha(168),
+                    Colors.white.withAlpha(118),
+                  ],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                border: Border.all(
+                    color: Colors.white.withAlpha(190), width: 1.1),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(38),
+                    blurRadius: 28,
+                    spreadRadius: -8,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                height: 72,
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final itemWidth =
+                      constraints.maxWidth / widget.items.length;
+                  const inset = 5.0;
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (d) {
+                      _drag = _fractionAt(
+                          d.localPosition.dx, constraints.maxWidth, rtl);
+                      _lens.stop();
+                      setState(() {});
+                    },
+                    onHorizontalDragUpdate: (d) => setState(() => _drag =
+                        _fractionAt(
+                            d.localPosition.dx, constraints.maxWidth, rtl)),
+                    onHorizontalDragEnd: (_) {
+                      final target = (_drag ?? widget.index.toDouble())
+                          .round()
+                          .clamp(0, widget.items.length - 1);
+                      _lens.value = _drag ?? widget.index.toDouble();
+                      _drag = null;
+                      if (target != widget.index) {
+                        HapticFeedback.selectionClick();
+                        widget.onSelected(target);
+                      }
+                      _springTo(target);
+                      setState(() {});
+                    },
+                    onHorizontalDragCancel: () {
+                      _drag = null;
+                      _springTo(widget.index);
+                      setState(() {});
+                    },
+                    child: Stack(children: [
+                      AnimatedBuilder(
+                        animation: _lens,
+                        builder: (context, _) {
+                          final fraction = (_drag ?? _lens.value).clamp(
+                              -0.35, widget.items.length - 0.65);
+                          final speed =
+                              reduced ? 0.0 : _lens.velocity.abs();
+                          final stretch =
+                              1 + (speed * 0.22).clamp(0, 0.65).toDouble();
+                          final squash =
+                              1 - (speed * 0.06).clamp(0, 0.18).toDouble();
+                          final lensWidth = (itemWidth - inset * 2) * stretch;
+                          final lensHeight = (72 - inset * 2) * squash;
+                          final logicalLeft = fraction * itemWidth +
+                              inset -
+                              (lensWidth - (itemWidth - inset * 2)) / 2;
+                          final left = rtl
+                              ? constraints.maxWidth - logicalLeft - lensWidth
+                              : logicalLeft;
+                          return Positioned(
+                            left: left,
+                            top: inset + (72 - inset * 2 - lensHeight) / 2,
+                            width: lensWidth,
+                            height: lensHeight,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
+                              child: BackdropFilter(
+                                filter:
+                                    ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(28),
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.white.withAlpha(118),
+                                        kBlue.withAlpha(30),
+                                        Colors.white.withAlpha(72),
+                                      ],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    border: Border.all(
+                                        color: Colors.white.withAlpha(160)),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withAlpha(30),
+                                        blurRadius: 16,
+                                        spreadRadius: -4,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Align(
+                                    alignment: const Alignment(0, -0.72),
+                                    child: Container(
+                                      width: lensWidth * 0.38,
+                                      height: 2,
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        color: Colors.white.withAlpha(96),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      Row(children: [
+                        for (var i = 0; i < widget.items.length; i++)
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: i == widget.index,
+                              label: widget.items[i].$3,
+                              child: ExcludeSemantics(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(28),
+                                  splashColor: kBlue.withAlpha(28),
+                                  highlightColor: Colors.transparent,
+                                  onTap: () {
+                                    if (i != widget.index) {
+                                      HapticFeedback.selectionClick();
+                                      widget.onSelected(i);
+                                    }
+                                  },
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      AnimatedScale(
+                                        scale:
+                                            i == widget.index && !reduced
+                                                ? 1.08
+                                                : 1,
+                                        duration:
+                                            const Duration(milliseconds: 460),
+                                        curve: Curves.easeOutBack,
+                                        child: Icon(
+                                          i == widget.index
+                                              ? widget.items[i].$2
+                                              : widget.items[i].$1,
+                                          size: 22,
+                                          color: i == widget.index
+                                              ? kBlue
+                                              : kMuted,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Text(
+                                          widget.items[i].$3,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            height: 1.25,
+                                            fontWeight: i == widget.index
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: i == widget.index
+                                                ? kBlue
+                                                : kMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ]),
+                    ]),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
