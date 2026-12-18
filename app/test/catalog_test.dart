@@ -60,6 +60,19 @@ void main() {
     expect(find.text('نشر التعديلات'), findsOneWidget);
   });
 
+  testWidgets('customer app shows bundled categories immediately',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const AlamApp(mode: AppMode.customer));
+    await tester.pumpAndSettle();
+
+    expect(find.text('عالم الشماغ'), findsWidgets);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('الأشمغة'), findsOneWidget);
+    expect(find.text('ملابس داخلية'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('pin hashing is stable and not the pin itself', () {
     expect(hashPin('1234'), hashPin('1234'));
     expect(hashPin('1234'), isNot('1234'));

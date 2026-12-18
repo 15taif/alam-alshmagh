@@ -370,7 +370,10 @@ Future<Catalog?> fetchRemoteCatalog(Store store) async {
     final res = await req.close().timeout(const Duration(seconds: 10));
     if (res.statusCode != 200) return null;
     final text = await res.transform(utf8.decoder).join();
-    return Catalog.fromJson(jsonDecode(text) as Map<String, dynamic>);
+    final remote =
+        Catalog.fromJson(jsonDecode(text) as Map<String, dynamic>);
+    // نسخة بعيدة فارغة لا تمسح الأقسام المعروضة من النسخة المدمجة.
+    return remote.categories.isEmpty ? null : remote;
   } catch (_) {
     return null;
   } finally {
@@ -526,10 +529,26 @@ class _HomePageState extends State<HomePage> {
     _load();
   }
 
+  String? _loadError;
+
   Future<void> _load() async {
-    await store.init();
-    final c = await store.loadCatalog();
-    if (mounted) setState(() => catalog = c);
+    try {
+      await store.init();
+      // اعرض النسخة المحلية/المدمجة فوراً، ثم حدّث من النت في الخلفية.
+      final c = await store.loadCatalog();
+      if (mounted) {
+        setState(() {
+          catalog = c;
+          _loadError = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _loadError =
+            'تعذّر تحميل المنتجات. أغلق التطبيق وافتحه من جديد، وإن استمرت المشكلة حدّث التطبيق.');
+      }
+      return;
+    }
     if (widget.mode == AppMode.customer) {
       await _refreshRemote();
     }
@@ -647,7 +666,34 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final c = catalog;
     if (c == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        appBar: AppBar(
+            title: Text(widget.mode == AppMode.admin
+                ? 'إدارة عالم الشماغ'
+                : 'عالم الشماغ')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: _loadError == null
+                ? const Column(mainAxisSize: MainAxisSize.min, children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('جارٍ تحميل المنتجات…',
+                        style: TextStyle(fontSize: 17, color: kMuted)),
+                  ])
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.error_outline, size: 56, color: kMuted),
+                    const SizedBox(height: 16),
+                    Text(_loadError!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 17, height: 1.6)),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                        onPressed: _load, child: const Text('حاول من جديد')),
+                  ]),
+          ),
+        ),
+      );
     }
     if (widget.mode == AppMode.admin && !unlocked) {
       return Scaffold(
@@ -806,7 +852,14 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.add),
               label: const Text('إضافة قسم جديد'),
             ),
-          ] else
+          ] else if (cats.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Text('لا توجد أقسام للعرض الآن. اسحب زر التحديث أعلى الشاشة أو حاول بعد قليل.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 17, color: kMuted, height: 1.6)),
+            )
+          else
             ...cats.map((cat) => _categoryTile(cat)),
         ],
       ),
