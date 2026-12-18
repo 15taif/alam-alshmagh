@@ -1,0 +1,117 @@
+name: Build unsigned IPAs and Android APKs (customer + admin)
+
+# Two apps from one codebase:
+#   customer = «عالم الشماغ»        (lib/main_customer.dart, view only)
+#   admin    = «إدارة عالم الشماغ»  (lib/main_admin.dart, PIN + publish)
+# iOS: unsigned IPA (sign it yourself with your own certificate).
+# Android: debug APK for testing.
+# The website files stay in the repo root, unused for now.
+"on":
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.24.5"
+
+jobs:
+  ios-unsigned-ipa:
+    name: iOS unsigned IPA (${{ matrix.variant }})
+    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [customer, admin]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Generate platforms, catalog assets and variant identity
+        run: bash scripts/generate_platforms.sh ${{ matrix.variant }}
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build iOS app without code signing
+        run: flutter build ios --release --no-codesign -t lib/main_${{ matrix.variant }}.dart
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r ../alam-alshmagh-${{ matrix.variant }}-unsigned.ipa Payload
+          ls -lh ../alam-alshmagh-${{ matrix.variant }}-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alam-alshmagh-${{ matrix.variant }}-unsigned-ipa
+          path: app/build/alam-alshmagh-${{ matrix.variant }}-unsigned.ipa
+          retention-days: 30
+
+  android-debug-apk:
+    name: Android debug APK (${{ matrix.variant }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [customer, admin]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Generate platforms, catalog assets and variant identity
+        run: bash scripts/generate_platforms.sh ${{ matrix.variant }}
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build debug APK
+        run: flutter build apk --debug -t lib/main_${{ matrix.variant }}.dart
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alam-alshmagh-${{ matrix.variant }}-debug-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 30
