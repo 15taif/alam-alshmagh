@@ -80,7 +80,9 @@ void main() {
 
     expect(find.text('عالم الشماغ'), findsWidgets);
     expect(find.byType(TextField), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('الأشمغة'), 200);
     expect(find.text('الأشمغة'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('ملابس داخلية'), 200);
     expect(find.text('ملابس داخلية'), findsOneWidget);
     expect(find.byType(LiquidGlassNavBar), findsOneWidget);
     await tester.tap(find.text('تواصل'));
